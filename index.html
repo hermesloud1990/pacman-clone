@@ -71,6 +71,33 @@ const dots = new Set();
 maze.forEach((row, y) => [...row].forEach((cell, x) => {
   if (cell === ".") dots.add(`${x},${y}`);
 }));
+const pac = { x: 9, y: 15, dir: { x: 0, y: 0 }, next: { x: 0, y: 0 } };
+let lastMove = 0;
+
+addEventListener("keydown", e => {
+  const dirs = {
+    ArrowLeft: { x: -1, y: 0 },
+    ArrowRight: { x: 1, y: 0 },
+    ArrowUp: { x: 0, y: -1 },
+    ArrowDown: { x: 0, y: 1 }
+  };
+  if (dirs[e.key]) {
+    pac.next = dirs[e.key];
+    e.preventDefault();
+  }
+});
+
+function isWall(x, y) {
+  return maze[y]?.[x] === "#";
+}
+
+function movePac() {
+  if (!isWall(pac.x + pac.next.x, pac.y + pac.next.y)) pac.dir = pac.next;
+  if (!isWall(pac.x + pac.dir.x, pac.y + pac.dir.y)) {
+    pac.x += pac.dir.x;
+    pac.y += pac.dir.y;
+  }
+}
 
 function drawMaze() {
   ctx.fillStyle = "#02030a";
@@ -92,12 +119,35 @@ function drawMaze() {
   }
 }
 
+function drawPac() {
+  const cx = pac.x * tile + tile / 2;
+  const cy = pac.y * tile + tile / 2;
+  const mouth = Math.abs(Math.sin(performance.now() / 90)) * 0.35 + 0.12;
+  const angle = Math.atan2(pac.dir.y, pac.dir.x || 1);
+  ctx.fillStyle = "#ffd91a";
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.arc(cx, cy, 13, angle + mouth, angle + Math.PI * 2 - mouth);
+  ctx.closePath();
+  ctx.fill();
+}
+
 function draw() {
   scoreEl.textContent = "0";
   statusEl.textContent = `${dots.size} dots left`;
   drawMaze();
+  drawPac();
 }
-draw();
+
+function loop(now) {
+  if (now - lastMove > 115) {
+    movePac();
+    lastMove = now;
+  }
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>
