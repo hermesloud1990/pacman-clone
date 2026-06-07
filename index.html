@@ -72,6 +72,8 @@ maze.forEach((row, y) => [...row].forEach((cell, x) => {
   if (cell === ".") dots.add(`${x},${y}`);
 }));
 const pac = { x: 9, y: 15, dir: { x: 0, y: 0 }, next: { x: 0, y: 0 } };
+const ghost = { x: 9, y: 9, dir: { x: 1, y: 0 } };
+let score = 0;
 let lastMove = 0;
 
 addEventListener("keydown", e => {
@@ -97,6 +99,20 @@ function movePac() {
     pac.x += pac.dir.x;
     pac.y += pac.dir.y;
   }
+  if (dots.delete(`${pac.x},${pac.y}`)) score += 10;
+}
+
+function moveGhost() {
+  const choices = [
+    { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }
+  ].filter(d => !isWall(ghost.x + d.x, ghost.y + d.y));
+  choices.sort((a, b) =>
+    Math.hypot(ghost.x + a.x - pac.x, ghost.y + a.y - pac.y) -
+    Math.hypot(ghost.x + b.x - pac.x, ghost.y + b.y - pac.y)
+  );
+  ghost.dir = Math.random() < 0.7 ? choices[0] : choices[Math.floor(Math.random() * choices.length)];
+  ghost.x += ghost.dir.x;
+  ghost.y += ghost.dir.y;
 }
 
 function drawMaze() {
@@ -132,16 +148,36 @@ function drawPac() {
   ctx.fill();
 }
 
+function drawGhost() {
+  const x = ghost.x * tile + 5;
+  const y = ghost.y * tile + 6;
+  ctx.fillStyle = "#ff3864";
+  ctx.beginPath();
+  ctx.arc(x + 11, y + 10, 11, Math.PI, 0);
+  ctx.lineTo(x + 22, y + 24);
+  ctx.lineTo(x + 16, y + 20);
+  ctx.lineTo(x + 11, y + 24);
+  ctx.lineTo(x + 6, y + 20);
+  ctx.lineTo(x, y + 24);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.fillRect(x + 6, y + 8, 5, 6);
+  ctx.fillRect(x + 14, y + 8, 5, 6);
+}
+
 function draw() {
-  scoreEl.textContent = "0";
+  scoreEl.textContent = score;
   statusEl.textContent = `${dots.size} dots left`;
   drawMaze();
   drawPac();
+  drawGhost();
 }
 
 function loop(now) {
   if (now - lastMove > 115) {
     movePac();
+    moveGhost();
     lastMove = now;
   }
   draw();
