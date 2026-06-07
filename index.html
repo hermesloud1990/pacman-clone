@@ -36,7 +36,7 @@
 <body>
 <main>
   <div id="hud"><span>Score: <b id="score">0</b></span><span id="status">Collect every dot</span></div>
-  <canvas id="game" width="608" height="544"></canvas>
+  <canvas id="game" width="608" height="672"></canvas>
 </main>
 <script>
 const canvas = document.getElementById("game");
@@ -67,6 +67,8 @@ const maze = [
   "#.................#",
   "###################"
 ];
+const rows = maze.length;
+const cols = maze[0].length;
 const dots = new Set();
 maze.forEach((row, y) => [...row].forEach((cell, x) => {
   if (cell === ".") dots.add(`${x},${y}`);
@@ -75,6 +77,7 @@ const pac = { x: 9, y: 15, dir: { x: 0, y: 0 }, next: { x: 0, y: 0 } };
 const ghost = { x: 9, y: 9, dir: { x: 1, y: 0 } };
 let score = 0;
 let lastMove = 0;
+let state = "play";
 
 addEventListener("keydown", e => {
   const dirs = {
@@ -86,33 +89,54 @@ addEventListener("keydown", e => {
   if (dirs[e.key]) {
     pac.next = dirs[e.key];
     e.preventDefault();
+  } else if (e.key === " " && state !== "play") {
+    location.reload();
   }
 });
 
+function wrapX(x) {
+  return (x + cols) % cols;
+}
+
 function isWall(x, y) {
-  return maze[y]?.[x] === "#";
+  return y < 0 || y >= rows || maze[y][wrapX(x)] === "#";
+}
+
+function nextPos(who, dir) {
+  return { x: wrapX(who.x + dir.x), y: who.y + dir.y };
 }
 
 function movePac() {
-  if (!isWall(pac.x + pac.next.x, pac.y + pac.next.y)) pac.dir = pac.next;
-  if (!isWall(pac.x + pac.dir.x, pac.y + pac.dir.y)) {
-    pac.x += pac.dir.x;
-    pac.y += pac.dir.y;
+  let next = nextPos(pac, pac.next);
+  if (!isWall(next.x, next.y)) pac.dir = pac.next;
+  next = nextPos(pac, pac.dir);
+  if (!isWall(next.x, next.y)) {
+    pac.x = next.x;
+    pac.y = next.y;
   }
   if (dots.delete(`${pac.x},${pac.y}`)) score += 10;
+  if (!dots.size) state = "win";
 }
 
 function moveGhost() {
   const choices = [
     { x: 1, y: 0 }, { x: -1, y: 0 }, { x: 0, y: 1 }, { x: 0, y: -1 }
-  ].filter(d => !isWall(ghost.x + d.x, ghost.y + d.y));
+  ].filter(d => {
+    const next = nextPos(ghost, d);
+    return !isWall(next.x, next.y);
+  });
   choices.sort((a, b) =>
-    Math.hypot(ghost.x + a.x - pac.x, ghost.y + a.y - pac.y) -
-    Math.hypot(ghost.x + b.x - pac.x, ghost.y + b.y - pac.y)
+    Math.hypot(nextPos(ghost, a).x - pac.x, nextPos(ghost, a).y - pac.y) -
+    Math.hypot(nextPos(ghost, b).x - pac.x, nextPos(ghost, b).y - pac.y)
   );
   ghost.dir = Math.random() < 0.7 ? choices[0] : choices[Math.floor(Math.random() * choices.length)];
-  ghost.x += ghost.dir.x;
-  ghost.y += ghost.dir.y;
+  const next = nextPos(ghost, ghost.dir);
+  ghost.x = next.x;
+  ghost.y = next.y;
+}
+
+function checkCaught() {
+  if (pac.x === ghost.x && pac.y === ghost.y) state = "lose";
 }
 
 function drawMaze() {
@@ -168,16 +192,27 @@ function drawGhost() {
 
 function draw() {
   scoreEl.textContent = score;
-  statusEl.textContent = `${dots.size} dots left`;
+  statusEl.textContent = state === "win" ? "You win! Space to restart" :
+    state === "lose" ? "Game over! Space to restart" : `${dots.size} dots left`;
   drawMaze();
   drawPac();
   drawGhost();
+  if (state !== "play") {
+    ctx.fillStyle = "rgba(0, 0, 0, .65)";
+    ctx.fillRect(0, canvas.height / 2 - 45, canvas.width, 90);
+    ctx.fillStyle = state === "win" ? "#ffe66d" : "#ff6b7f";
+    ctx.font = "700 34px system-ui";
+    ctx.textAlign = "center";
+    ctx.fillText(state === "win" ? "YOU WIN" : "GAME OVER", canvas.width / 2, canvas.height / 2 + 10);
+  }
 }
 
 function loop(now) {
-  if (now - lastMove > 115) {
+  if (state === "play" && now - lastMove > 115) {
     movePac();
+    checkCaught();
     moveGhost();
+    checkCaught();
     lastMove = now;
   }
   draw();
